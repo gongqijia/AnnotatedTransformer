@@ -1,0 +1,7 @@
+.DS_Store
+.json
+.log
+.out
+.err
+.vscode
+.venv
