@@ -185,7 +185,20 @@ class PositionwiseFeedForward(nn.Module):
 
     def forward(self, x):
         return self.w_2(self.activation(self.w_1(x)))
-    
+
+
+class Embeddings(nn.Module):
+    """
+    Define the embedding layer that converts input tokens into vectors of dimension d_model.
+    """
+
+    def __init__(self, d_model, seq_len):
+        super().__init__()
+        self.lut = nn.Embedding(seq_len, d_model)
+        self.d_model = d_model
+
+    def forward(self, x):
+        return self.lut(x) * math.sqrt(self.d_model)
 
 
         
