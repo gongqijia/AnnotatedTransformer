@@ -77,6 +77,9 @@ class SublayerConnection(nn.Module):
 
 
 class EncoderLayer(nn.Module):
+    """
+    Each layer consists of self-attention and feed forward (defined below)
+    """
     def __init__(self, size, self_attn, feed_forward, dropout):
         super().__init__()
         self.self_attn = self_attn
@@ -169,8 +172,21 @@ class MultiHeadedAttention(nn.Module):
         x = x.transpose(1, 2).contiguous().view(batch_size, -1, self.h*self.d_k)
         return self.linears[3](x)
 
+class PositionwiseFeedForward(nn.Module):
+    """
+    Implements Feed-forward network as another sublayer.
+    """
+
+    def __init__(self, d_model, d_ff):
+        super().__init__()
+        self.w_1 = nn.Linear(d_model, d_ff)
+        self.w_2 = nn.Linear(d_ff, d_model)
+        self.activation = nn.ReLU()
+
+    def forward(self, x):
+        return self.w_2(self.activation(self.w_1(x)))
+    
 
 
         
 
-    
