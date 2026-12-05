@@ -192,13 +192,45 @@ class Embeddings(nn.Module):
     Define the embedding layer that converts input tokens into vectors of dimension d_model.
     """
 
-    def __init__(self, d_model, seq_len):
+    def __init__(self, d_model, vocab_size):
         super().__init__()
-        self.lut = nn.Embedding(seq_len, d_model)
+        self.lut = nn.Embedding(vocab_size, d_model)
         self.d_model = d_model
 
     def forward(self, x):
         return self.lut(x) * math.sqrt(self.d_model)
+
+def PositionalEncoding(d_model, max_len=5000):
+    """
+    Implement the fixed positional encoding function.
+    """
+    pe = torch.zeros(max_len, d_model)
+    position = torch.arange(0, max_len).unsqueeze(1).float()
+    omega = 10000 ** (-torch.arange(0, d_model, 2).float() / d_model)
+    
+    pe[:, 0::2] = torch.sin(position * omega)
+    pe[:, 1::2] = torch.cos(position * omega)
+
+    return pe.unsqueeze(0)
+
+
+class InputEmbedding(nn.Module):
+    """
+    Define the input embedding layer that combines token embeddings and positional encodings.
+    """
+
+    # Declare the registered buffer's type so type checkers see a Tensor instead of Module.
+    pe: torch.Tensor
+
+    def __init__(self, vocab_size, d_model, max_len=5000):
+        super().__init__()
+        self.Embeddings = Embeddings(d_model, vocab_size)
+        self.register_buffer('pe', PositionalEncoding(d_model, max_len))
+
+    def forward(self, x):
+        return self.Embeddings(x) + self.pe[:, :x.size(1), :]
+
+
 
 
         
