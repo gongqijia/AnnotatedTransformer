@@ -3,7 +3,6 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import math, copy, time
-from torch.autograd import Variable
 import matplotlib.pyplot as plt
 import seaborn
 seaborn.set_context(context="talk")
@@ -189,7 +188,7 @@ class PositionwiseFeedForward(nn.Module):
 
 class Embeddings(nn.Module):
     """
-    Define the embedding layer that converts input tokens into vectors of dimension d_model.
+    Define the embedding layer that converts input tokens into vectors of dimension d_model, with sqrt(d_model) scaling.
     """
 
     def __init__(self, d_model, vocab_size):
@@ -222,13 +221,23 @@ class InputEmbedding(nn.Module):
     # Declare the registered buffer's type so type checkers see a Tensor instead of Module.
     pe: torch.Tensor
 
-    def __init__(self, vocab_size, d_model, max_len=5000):
+    def __init__(self, vocab_size, d_model, max_len=5000, drop_out=0.5):
         super().__init__()
         self.Embeddings = Embeddings(d_model, vocab_size)
         self.register_buffer('pe', PositionalEncoding(d_model, max_len))
+        self.drop_out = nn.Dropout(p=drop_out)
 
-    def forward(self, x):
-        return self.Embeddings(x) + self.pe[:, :x.size(1), :]
+    def forward(self, token_ids):
+        length = token_ids.size(1)
+        if length > self.pe.size(1):
+            raise ValueError(f"Input sequence length {length} exceeds maximum length {self.pe.size(1)}")
+        x = self.Embeddings(token_ids) + self.pe[:, :length, :]
+        return self.drop_out(x)
+
+
+
+
+        
 
 
 
