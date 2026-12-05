@@ -1,7 +1,8 @@
 .DS_Store
-.json
-.log
-.out
-.err
+*.json
+*.log
+*.out
+*.err
 .vscode
 .venv
+*.md
