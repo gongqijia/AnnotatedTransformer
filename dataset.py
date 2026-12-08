@@ -1,10 +1,16 @@
+import pyarrow.parquet as pq
+import torch
+import argparse
 from pathlib import Path
 from tokenizers import Tokenizer
-import pyarrow.parquet as pq
-
-tok = Tokenizer.from_file("/data02/run01/scv9339/wmt14/de-en/de-en-tokenizer.json")
+from torch.nn.utils.rnn import pad_sequence
+from torch.utils.data import IterableDataset, DataLoader
+from tokenizer import build_tokenizer
 
 def encode_parquet_files(source_dir, output_dir):
+    """
+    Iterable, use the pretrained tokenizer to generate one piece of src and tgt ids and their lengths
+    """
     source_dir = Path(source_dir)
     output_dir = Path(output_dir)
 
@@ -25,9 +31,65 @@ def encode_parquet_files(source_dir, output_dir):
                     "src_ids": de.ids,
                     "tgt_ids": en.ids,
                     "src_len": len(de.ids),
-                    "tgt_len": len(en.ids)
+                    "tgt_len": len(en.ids),
+                    "max_len": max(len(de.ids),len(en.ids))
                 }
+        
 
+class Batch(IterableDataset):
+    """
+    Iterable, returns batches of src and tgt data from buffer
+    """
+    def __init__(self, source_dir, output_dir, buffer_size, batch_size):
+        super().__init__()
+        self.source_dir = source_dir
+        self.output_dir = output_dir
+        self.buffer_size = buffer_size
+        self.batch_size = batch_size
+
+    def __iter__(self):
+        assert self.buffer_size % self.batch_size == 0
+        records  = encode_parquet_files(self.source_dir, self.output_dir)
+        buffer = []
+        for record in records:
+            buffer.append(record)
+            if len(buffer) >= self.buffer_size:
+                buffer.sort(key=lambda r: r["max_len"])
+                for i in range(0,len(buffer), self.batch_size):
+                    yield buffer[i:i+self.batch_size]
+                buffer = []
+
+        if buffer:
+            buffer.sort(key=lambda r: r["max_len"])
+            for i in range(0,len(buffer), self.batch_size):
+                yield buffer[i:i+self.batch_size]        
+
+
+class TransformerLoader(DataLoader):
+    """
+    Form data ready for loading as the shape of (batchsize, max_len)
+    """
+    def __init__(self, dataset, pad_id):
+        self.pad_id = pad_id
+        super().__init__(dataset, batch_size=None, collate_fn=self.pad_batch)
+
+    def pad_batch(self, records):
+        src_sequences = [torch.tensor(record["src_ids"], dtype=torch.long)  
+                         for record in records]
+        tgt_sequences = [torch.tensor(record["tgt_ids"], dtype=torch.long)  
+                         for record in records]
+        src = pad_sequence(src_sequences, batch_first=True, padding_value=self.pad_id)
+        tgt_full = pad_sequence(tgt_sequences, batch_first=True, padding_value=self.pad_id)
+        return src, tgt_full
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--corpus_dir", type=Path, required=True)
+    parser.add_argument("--tokenizer-path", type=Path, required=True)
+    args = parser.parse_args()
+
+    tok = build_tokenizer(args.corpus_dir, args.tokenizer_path)
 
 
             
