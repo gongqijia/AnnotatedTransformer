@@ -3,7 +3,7 @@ from pathlib import Path
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
 from tokenizers.processors import TemplateProcessing
 
-data_path = Path("/data02/run01/scv9339/smt14/de-en")
+data_path = Path("/data02/run01/scv9339/wmt14/de-en")
 
 def training_data(data_dir):
     """
@@ -31,10 +31,11 @@ def count_items(corpus_dir, batch_size=2048):
         count += (n_rows + batch_size - 1) // batch_size
     return count
 
-def build_tokenizer(corpus_dir, vocab_size=37000, save_path=None):
+def build_tokenizer(corpus_dir, vocab_size=37000):
     """
     Build a tokenizer from the training data in the specified directory.
     """
+    corpus_dir = Path(corpus_dir)
     tok = Tokenizer(models.BPE(unk_token="<unk>"))
     tok.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
     tok.decoder = decoders.ByteLevel()
@@ -54,9 +55,14 @@ def build_tokenizer(corpus_dir, vocab_size=37000, save_path=None):
         special_tokens=[("<s>", bos_id), ("</s>", eos_id)],
     )
 
-    if save_path:
-        tok.save(str(save_path))
+    tok.save(str(corpus_dir/"de-en-tokenizer.json"))
     
     return tok
 
 
+"""
+train the tokenizer to form a shared vocabulary for both languages, saved as de-en-tokenizer.json
+"""
+if __name__ == "__main__":
+    tokenizer = build_tokenizer(data_path, vocab_size=37000)
+    print("Tokenizer built and saved to de-en-tokenizer.json")
