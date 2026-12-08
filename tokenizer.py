@@ -9,6 +9,7 @@ def training_data(data_dir):
     """
     Generator function that yields training data from Parquet files.
     """
+    data_dir = Path(data_dir)
     for path in sorted(data_dir.glob("*.parquet")):
         parquet_file = pq.ParquetFile(path)
         for batch in parquet_file.iter_batches(batch_size=2048, columns=["translation"]):
@@ -25,6 +26,7 @@ def count_items(corpus_dir, batch_size=2048):
     """
     Record how many batches are there in the corpus.
     """
+    corpus_dir = Path(corpus_dir)
     count = 0
     for path in sorted(corpus_dir.glob("*.parquet")):
         n_rows = pq.ParquetFile(path).metadata.num_rows
