@@ -69,7 +69,7 @@ def build_tokenizer(corpus_dir, tokenizer_path, vocab_size=37000):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train a shared German-English tokenizer")
-    parser.add_argument("---corpus_dir", type=Path, required=True, help="Training Parquet directory")
+    parser.add_argument("--corpus_dir", type=Path, required=True, help="Training Parquet directory")
     parser.add_argument("--tokenizer-path", type=Path, required=True, help="Output tokenizer JSON file")
     args = parser.parse_args()
 
