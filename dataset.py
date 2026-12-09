@@ -7,7 +7,7 @@ from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import IterableDataset, DataLoader
 from tokenizer import build_tokenizer
 
-def encode_parquet_files(source_dir, output_dir):
+def encode_parquet_files(source_dir, output_dir, tok):
     """
     Iterable, use the pretrained tokenizer to generate one piece of src and tgt ids and their lengths
     """
@@ -40,16 +40,17 @@ class Batch(IterableDataset):
     """
     Iterable, returns batches of src and tgt data from buffer
     """
-    def __init__(self, source_dir, output_dir, buffer_size, batch_size):
+    def __init__(self, source_dir, output_dir, buffer_size, batch_size, tok):
         super().__init__()
         self.source_dir = source_dir
         self.output_dir = output_dir
         self.buffer_size = buffer_size
         self.batch_size = batch_size
+        self.tok = tok
 
     def __iter__(self):
         assert self.buffer_size % self.batch_size == 0
-        records  = encode_parquet_files(self.source_dir, self.output_dir)
+        records  = encode_parquet_files(self.source_dir, self.output_dir, self.tok)
         buffer = []
         for record in records:
             buffer.append(record)
