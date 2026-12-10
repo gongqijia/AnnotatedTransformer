@@ -7,14 +7,21 @@ from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import IterableDataset, DataLoader
 from tokenizer import build_tokenizer
 
-def encode_parquet_files(source_dir, output_dir, tok):
+def encode_parquet_files(source_dir, output_dir, tok, *, train_only=False):
     """
     Iterable, use the pretrained tokenizer to generate one piece of src and tgt ids and their lengths
     """
     source_dir = Path(source_dir)
     output_dir = Path(output_dir)
 
-    for path in sorted(source_dir.glob("*.parquet")):
+    paths = sorted(source_dir.glob("*.parquet"))
+    if train_only:
+        train_paths = [path for path in paths if path.name.startswith("train")]
+        paths = train_paths or [
+            path for path in paths if not path.name.startswith(("validation", "valid", "val", "test"))
+        ]
+
+    for path in paths:
         parquet_file = pq.ParquetFile(path)
         src = []
         tgt = []
@@ -40,17 +47,21 @@ class Batch(IterableDataset):
     """
     Iterable, returns batches of src and tgt data from buffer
     """
-    def __init__(self, source_dir, output_dir, buffer_size, batch_size, tok):
+    def __init__(self, source_dir, output_dir, buffer_size, batch_size, tok, *, train_only=False):
         super().__init__()
+        if batch_size <= 0 or buffer_size <= 0 or buffer_size % batch_size != 0:
+            raise ValueError("buffer_size must be a positive multiple of a positive batch_size")
         self.source_dir = source_dir
         self.output_dir = output_dir
         self.buffer_size = buffer_size
         self.batch_size = batch_size
         self.tok = tok
+        self.train_only = train_only
 
     def __iter__(self):
-        assert self.buffer_size % self.batch_size == 0
-        records  = encode_parquet_files(self.source_dir, self.output_dir, self.tok)
+        records = encode_parquet_files(
+            self.source_dir, self.output_dir, self.tok, train_only=self.train_only
+        )
         buffer = []
         for record in records:
             buffer.append(record)
